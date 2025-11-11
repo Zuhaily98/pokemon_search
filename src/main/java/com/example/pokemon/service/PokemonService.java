@@ -44,13 +44,47 @@ public class PokemonService {
             pokemon.setHeight((Integer) map.get("height"));
             pokemon.setWeight((Integer) map.get("weight"));
 
-            // Map sprites
+            // Map sprites: prefer animated version from sprites -> versions -> generation-v -> black-white -> animated -> front_default
+            String animatedUrl = null;
             var spritesMap = (java.util.Map<String, Object>) map.get("sprites");
             if (spritesMap != null) {
-                PokemonSprites sprites = new PokemonSprites();
-                sprites.setFront_default((String) spritesMap.get("front_default"));
-                pokemon.setSprites(sprites);
+                var versionsMap = (java.util.Map<String, Object>) spritesMap.get("versions");
+                if (versionsMap != null) {
+                    var generationV = (java.util.Map<String, Object>) versionsMap.get("generation-v");
+                    if (generationV != null) {
+                        var blackWhite = (java.util.Map<String, Object>) generationV.get("black-white");
+                        if (blackWhite != null) {
+                            var animated = (java.util.Map<String, Object>) blackWhite.get("animated");
+                            if (animated != null) {
+                                animatedUrl = (String) animated.get("front_default");
+                            }
+                        }
+                    }
+                }
             }
+
+            // fallback to top-level sprites.front_default or official-artwork.front_default if animated not available
+            String fallbackUrl = null;
+            if (spritesMap != null) {
+                fallbackUrl = (String) spritesMap.get("front_default");
+                var other = (java.util.Map<String, Object>) spritesMap.get("other");
+                if (other != null) {
+                    var official = (java.util.Map<String, Object>) other.get("official-artwork");
+                    if (official != null && official.get("front_default") != null) {
+                        fallbackUrl = (String) official.get("front_default");
+                    }
+                }
+            }
+
+            PokemonSprites sprites = new PokemonSprites();
+            if (animatedUrl != null && !animatedUrl.isEmpty()) {
+                sprites.setFront_default(animatedUrl);
+            } else if (fallbackUrl != null) {
+                sprites.setFront_default(fallbackUrl);
+            } else {
+                sprites.setFront_default(null);
+            }
+            pokemon.setSprites(sprites);
 
             // Map types
             var typesList = (java.util.List<java.util.Map<String, Object>>) map.get("types");
